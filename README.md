@@ -26,3 +26,8 @@ The `bump` workflow runs every six hours (or on demand, with an optional
 tag): it regenerates the formula for the latest release, installs and tests
 it on macOS, and commits the result. The `test` workflow installs and tests
 the formula on macOS arm64, macOS x86_64 and Linux on every push.
+
+## License
+
+Eclipse Public License 2.0 (EPL-2.0), the same license as kmet. See
+[LICENSE](LICENSE).

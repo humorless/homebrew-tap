@@ -1,10 +1,11 @@
 name: bump
 
 # Follow kmet-agent releases: regenerate the formula for the latest release,
-# prove it installs and passes its test, then commit it.
+# prove it installs and passes its test, then commit it. The check runs on Linux;
+# a (scarcer) macOS runner is requested only when there is a new release.
 on:
   schedule:
-    - cron: "23 */6 * * *"
+    - cron: "23 18 * * *"
   workflow_dispatch:
     inputs:
       tag:
@@ -12,15 +13,18 @@ on:
         required: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: bump
   cancel-in-progress: false
 
 jobs:
-  bump:
-    runs-on: macos-latest
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.gen.outputs.version }}
+      changed: ${{ steps.gen.outputs.changed }}
     steps:
       - uses: actions/checkout@v5
       - name: Regenerate formula
@@ -32,17 +36,33 @@ jobs:
           version="$(scripts/bump.sh ${TAG:+"$TAG"})"
           echo "version=$version" >>"$GITHUB_OUTPUT"
           if git diff --quiet; then echo "changed=false" >>"$GITHUB_OUTPUT"; else echo "changed=true" >>"$GITHUB_OUTPUT"; fi
+
+  bump:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: write
+      actions: write # start the test workflow
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Regenerate formula
+        run: scripts/bump.sh "$VERSION"
       - name: Install and test
-        if: steps.gen.outputs.changed == 'true'
         run: |
           brew tap-new --no-git local/verify
           cp Formula/kmet.rb "$(brew --repository local/verify)/Formula/"
           brew install local/verify/kmet
           brew test local/verify/kmet
       - name: Commit
-        if: steps.gen.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "kmet ${{ steps.gen.outputs.version }}"
+          git commit -am "kmet $VERSION"
           git push
+      # A push made with GITHUB_TOKEN does not trigger other workflows.
+      - name: Test on all platforms
+        run: gh workflow run test.yml --ref "$GITHUB_REF_NAME"

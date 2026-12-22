@@ -22,10 +22,11 @@ Linux on arm64 and x86_64. Your settings and sessions live in `~/.kmet/`;
 and `jq`). It reads each zip's sha256 from the release's asset digests, so
 nothing is downloaded.
 
-The `bump` workflow runs every six hours (or on demand, with an optional
-tag): it regenerates the formula for the latest release, installs and tests
-it on macOS, and commits the result. The `test` workflow installs and tests
-the formula on macOS arm64, macOS x86_64 and Linux on every push.
+The `bump` workflow runs once a day (or on demand, with an optional
+tag): it checks for a new release on Linux and, only if there is one,
+installs and tests the regenerated formula on macOS, commits it, and starts
+the `test` workflow. The `test` workflow installs and tests the formula on
+macOS arm64, macOS x86_64 and Linux, and also runs on every push.
 
 ## License
 

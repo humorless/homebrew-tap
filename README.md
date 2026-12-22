@@ -26,7 +26,9 @@ The `bump` workflow runs once a day (or on demand, with an optional
 tag): it checks for a new release on Linux and, only if there is one,
 installs and tests the regenerated formula on macOS, commits it, and starts
 the `test` workflow. The `test` workflow installs and tests the formula on
-macOS arm64, macOS x86_64 and Linux, and also runs on every push.
+macOS arm64, macOS x86_64 and Linux, and also runs on every push. If either
+fails only because no runner was available, the `retry` workflow reruns the
+failed jobs once.
 
 ## License
 

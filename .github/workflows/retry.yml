@@ -1,0 +1,35 @@
+name: retry
+
+# GitHub gives up on a job after about 15 minutes without a free runner, and
+# that limit cannot be changed. Rerun such jobs once; leave real failures alone.
+on:
+  workflow_run:
+    workflows: [bump, test]
+    types: [completed]
+
+permissions:
+  actions: write # rerun jobs
+  checks: read # read the failure messages
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs="$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/1/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')"
+          if [ -z "$jobs" ]; then echo "No failed jobs; not retrying."; exit 0; fi
+          for id in $jobs; do
+            messages="$(gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message')"
+            case "$messages" in
+              *"not acquired by Runner"*) ;;
+              *) echo "Job $id failed for another reason; not retrying."; exit 0 ;;
+            esac
+          done
+          gh run rerun "$RUN_ID" --failed

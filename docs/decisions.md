@@ -17,3 +17,9 @@ Reason: The maintainer decided that a daily check is enough; `workflow_dispatch`
 Before: One macOS job installed and ran the downloaded `kmet` while holding a token with `contents: write` and `actions: write`.
 Decision: A read-only `verify` job installs and tests; a `commit` job with write access pushes and never runs the binary. Both check the regenerated formula against the sha256 from the `check` job.
 Reason: An automated security review of cd918c6 noted that a tampered kmet release could use the token to rewrite this tap. The checksum keeps a release that changes between jobs from being committed untested.
+
+## 2026-12-22 — Retry once when no runner is available
+
+Before: A job that got no runner failed, and a bump then waited for the next daily run.
+Decision: A `retry` workflow reruns the failed jobs of `bump` and `test` once, only if every failed job has the "not acquired by Runner" annotation.
+Reason: Runs 50994124596 and 51017874150 were both dropped after about 15 minutes in the queue, and we found no setting to extend that. The maintainer chose one retry; real failures are not rerun.

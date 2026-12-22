@@ -11,3 +11,9 @@ Reason: Run 50994124596 failed after 15 minutes because no macOS arm64 runner wa
 Before: The `bump` workflow ran every six hours.
 Decision: Run it once a day, at 18:23 UTC (02:23 in Taiwan).
 Reason: The maintainer decided that a daily check is enough; `workflow_dispatch` covers urgent releases.
+
+## 2026-12-22 — Separate running the kmet binary from write access
+
+Before: One macOS job installed and ran the downloaded `kmet` while holding a token with `contents: write` and `actions: write`.
+Decision: A read-only `verify` job installs and tests; a `commit` job with write access pushes and never runs the binary. Both check the regenerated formula against the sha256 from the `check` job.
+Reason: An automated security review of cd918c6 noted that a tampered kmet release could use the token to rewrite this tap. The checksum keeps a release that changes between jobs from being committed untested.

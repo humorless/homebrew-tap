@@ -25,6 +25,7 @@ jobs:
     outputs:
       version: ${{ steps.gen.outputs.version }}
       changed: ${{ steps.gen.outputs.changed }}
+      sha256: ${{ steps.gen.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v5
       - name: Regenerate formula
@@ -35,28 +36,51 @@ jobs:
         run: |
           version="$(scripts/bump.sh ${TAG:+"$TAG"})"
           echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "sha256=$(shasum -a 256 Formula/kmet.rb | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
           if git diff --quiet; then echo "changed=false" >>"$GITHUB_OUTPUT"; else echo "changed=true" >>"$GITHUB_OUTPUT"; fi
 
-  bump:
+  # Runs the downloaded binary, so it gets no write access and no stored token.
+  verify:
     needs: check
     if: needs.check.outputs.changed == 'true'
     runs-on: macos-latest
-    permissions:
-      contents: write
-      actions: write # start the test workflow
-    env:
-      GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Regenerate formula
-        run: scripts/bump.sh "$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          SHA256: ${{ needs.check.outputs.sha256 }}
+        run: |
+          scripts/bump.sh "$VERSION"
+          echo "$SHA256  Formula/kmet.rb" | shasum -a 256 -c -
       - name: Install and test
         run: |
           brew tap-new --no-git local/verify
           cp Formula/kmet.rb "$(brew --repository local/verify)/Formula/"
           brew install local/verify/kmet
           brew test local/verify/kmet
+
+  # Has write access, so it never runs the binary. The checksum comes from the
+  # check job, not from verify, so the binary cannot influence it.
+  commit:
+    needs: [check, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write # start the test workflow
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+      SHA256: ${{ needs.check.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Regenerate formula
+        run: |
+          scripts/bump.sh "$VERSION"
+          echo "$SHA256  Formula/kmet.rb" | shasum -a 256 -c -
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

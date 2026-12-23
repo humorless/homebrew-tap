@@ -11,23 +11,23 @@ class Kmet < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.2/kmet-0.6.2-macos-aarch64.zip"
-      sha256 "b819ecddb54e961bdcc9bbb847fdf77cf9b4152529d9f61595d87f482d5597ef"
+      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.4/kmet-0.6.4-macos-aarch64.zip"
+      sha256 "b44f1718856376dcdbe0287f4f02ac0f885d441c1b3b4e27aa58b303177b246b"
     end
     on_intel do
-      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.2/kmet-0.6.2-macos-amd64.zip"
-      sha256 "1a9c5b6cefb0a53111b051f4ba2ae566b16d4a1f793227aa88924b554fa90818"
+      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.4/kmet-0.6.4-macos-amd64.zip"
+      sha256 "190a4d13c47d87083066ce2118443b362a06ae5dd776714264fe50c924ee04ae"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.2/kmet-0.6.2-linux-aarch64.zip"
-      sha256 "94270fd8615a2f4da45acceaa9c61cd5ac9f524ed160c3b5c61f82b0e2ec6a58"
+      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.4/kmet-0.6.4-linux-aarch64.zip"
+      sha256 "bf0bb2804262960f334a4eda763ce677c8cd921ea55405f35e245cd72e16448a"
     end
     on_intel do
-      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.2/kmet-0.6.2-linux-amd64.zip"
-      sha256 "4cfd38e052237094b6dfead131505965a0b5a23bd9215c04494fa1573120a610"
+      url "https://github.com/kmetia/kmet-agent/releases/download/v0.6.4/kmet-0.6.4-linux-amd64.zip"
+      sha256 "1570a7777bd93714398387cc9336abf7bc61e2d917db396d29f4c7979537ed03"
     end
   end
 

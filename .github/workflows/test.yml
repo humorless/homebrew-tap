@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: Homebrew/actions/setup-homebrew@main
-      # kmetj is Linux-only and uses the system's libraries.
+      # kmetj is only for Linux x86_64 and uses the system's libraries.
       - name: Install system libraries for kmetj
         if: runner.os == 'Linux'
         run: |
@@ -29,8 +29,11 @@ jobs:
           sudo apt-get install -y libncurses6 libssl3t64
       - name: Install and test
         run: |
-          names="kmet kmetc"
-          if [ "$RUNNER_OS" = Linux ]; then names="$names kmetj"; fi
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            macOS-X64) names="kmet" ;; # Homebrew's openjdk needs arm64 on macOS
+            Linux-X64) names="kmet kmetc kmetj" ;;
+            *) names="kmet kmetc" ;;
+          esac
           brew tap-new --no-git local/verify
           cp Formula/*.rb "$(brew --repository local/verify)/Formula/"
           for name in $names; do

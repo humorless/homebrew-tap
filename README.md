@@ -12,7 +12,8 @@ brew install humorless/tap/kmet
 ```
 
 To run kmet on the JVM instead, install `kmetc`. It can be installed next to
-`kmet`, and it brings in Homebrew's `openjdk`:
+`kmet`, and it brings in Homebrew's `openjdk`. On macOS it needs Apple Silicon,
+because `openjdk` does:
 
 ```sh
 brew trust --formula humorless/tap/kmetc
@@ -53,8 +54,9 @@ run the scripts by hand and commit the result; the `test` workflow then tests it
 The `bump` workflow runs once a day (or on demand, with an optional
 tag): it checks for a new release on Linux and, only if there is one,
 installs and tests the regenerated formula on macOS, commits it, and starts
-the `test` workflow. The `test` workflow installs and tests `kmet` and
-`kmetc` on macOS arm64, macOS x86_64 and Linux, and `kmetj` on Linux. It also
+the `test` workflow. The `test` workflow installs and tests
+`kmet` on macOS arm64, macOS x86_64 and Linux, `kmetc` on macOS arm64 and Linux,
+and `kmetj` on Linux. It also
 runs on every push. If either workflow fails only because no runner was
 available, the `retry` workflow reruns the failed jobs once.
 

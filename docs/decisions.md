@@ -35,3 +35,9 @@ Reason: Requested in issue #1. v0.6.4 was released without a `kmetc` zip, and th
 Before: The tap had no Jolt build. Upstream publishes only a dynamic Linux amd64 zip; its binary needs glibc 2.38, ncurses, libuuid and OpenSSL at run time.
 Decision: `Formula/kmetj.rb` installs that binary as it is, for Linux x86_64 only, and names the needed system packages in its caveats. It does not depend on Homebrew's libraries. `scripts/find-zip.sh` holds the search for the newest release with a given zip, shared by the `kmetc` and `kmetj` bump scripts. The `test` workflow now covers all three formulae.
 Reason: Tested with kmetj 0.6.3 in amd64 Ubuntu containers, with the libraries moved out of the default path. `patchelf --set-rpath` and starting through `ld-linux` both fail with "boot payload not found". `LD_LIBRARY_PATH` works, but the commands the agent runs, such as `git` and `ssh`, would inherit it and could load the wrong OpenSSL. A static build would mean building every release in this tap.
+
+## 2026-12-24 — kmetc needs Apple Silicon on macOS
+
+Before: `Formula/kmetc.rb` had no architecture limit, and the `test` workflow did not cover it.
+Decision: Require arm64 on macOS, and skip `kmetc` on the Intel macOS runner.
+Reason: The first CI run that installed `kmetc` on Intel (51464982505) failed with "openjdk: The arm64 architecture is required for this software". Homebrew's `openjdk@25`, `@21` and `@17` have no Intel macOS bottles either.

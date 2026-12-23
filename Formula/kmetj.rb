@@ -23,7 +23,9 @@ class Kmetj < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/kmetj --version")
-    # Unlike --version, this loads OpenSSL.
+    # Unlike --version, this loads OpenSSL. It writes to the agent directory,
+    # and the test sandbox blocks the default one, ~/.kmet.
+    ENV["KMET_CODING_AGENT_DIR"] = testpath/"agent"
     assert_match "provider", shell_output("#{bin}/kmetj --list-models")
   end
 end

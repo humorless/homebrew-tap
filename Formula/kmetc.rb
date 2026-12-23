@@ -8,6 +8,10 @@ class Kmetc < Formula
 
   depends_on "openjdk"
 
+  on_macos do
+    depends_on arch: :arm64 # like openjdk
+  end
+
   def install
     libexec.install "kmetc.jar"
     # Call java by its full path: changing PATH or JAVA_HOME here would also

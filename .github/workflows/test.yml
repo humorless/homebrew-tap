@@ -15,10 +15,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: Homebrew/actions/setup-homebrew@main
+      # kmetj is Linux-only and uses the system's libraries.
+      - name: Install system libraries for kmetj
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libncurses6 libssl3t64
       - name: Install and test
         run: |
+          names="kmet kmetc"
+          if [ "$RUNNER_OS" = Linux ]; then names="$names kmetj"; fi
           brew tap-new --no-git local/verify
-          cp Formula/kmet.rb "$(brew --repository local/verify)/Formula/"
-          brew style local/verify/kmet
-          brew install local/verify/kmet
-          brew test local/verify/kmet
+          cp Formula/*.rb "$(brew --repository local/verify)/Formula/"
+          for name in $names; do
+            brew style "local/verify/$name"
+            brew install "local/verify/$name"
+            brew test "local/verify/$name"
+          done

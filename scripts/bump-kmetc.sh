@@ -10,34 +10,10 @@
 # The bump workflow does not run this script: test the result before you commit.
 set -euo pipefail
 
-repo="kmetia/kmet-agent"
 cd "$(dirname "$0")/.."
 
-if [[ $# -gt 0 ]]; then
-  tag="$1"
-  [[ "$tag" == v* ]] || tag="v$tag"
-else
-  tag="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
-fi
-
-# The newest release with a kmetc zip, starting from $tag and going back.
-kmetc="$(gh api "repos/$repo/releases?per_page=100" | jq -r --arg tag "$tag" '
-  map(select(.tag_name == $tag or ((.draft or .prerelease) | not)))
-  | (map(.tag_name) | index($tag)) as $start
-  | if $start == null then empty else .[$start:][] end
-  | .tag_name as $t
-  | .assets[]
-  | select(.name == "kmetc-\($t | ltrimstr("v"))-jvm.zip")
-  | select((.digest // "") | startswith("sha256:"))
-  | "\($t) \(.digest | ltrimstr("sha256:"))"' | sed -n 1p)"
-if [[ -z "$kmetc" ]]; then
-  echo "bump-kmetc: no release up to $tag has a kmetc zip with a sha256 digest" >&2
-  exit 1
-fi
-read -r kmetc_tag kmetc_sha <<<"$kmetc"
-if [[ "$kmetc_tag" != "$tag" ]]; then
-  echo "bump-kmetc: $tag has no kmetc zip; using $kmetc_tag for kmetc" >&2
-fi
+found="$(scripts/find-zip.sh kmetc jvm "$@")"
+read -r version sha256 <<<"$found"
 
 mkdir -p Formula
 cat >Formula/kmetc.rb <<EOF
@@ -45,8 +21,8 @@ cat >Formula/kmetc.rb <<EOF
 class Kmetc < Formula
   desc "Flexible coding agent built in Clojure, running on the JVM"
   homepage "https://github.com/kmetia/kmet-agent"
-  url "https://github.com/$repo/releases/download/$kmetc_tag/kmetc-${kmetc_tag#v}-jvm.zip"
-  sha256 "$kmetc_sha"
+  url "https://github.com/kmetia/kmet-agent/releases/download/v$version/kmetc-$version-jvm.zip"
+  sha256 "$sha256"
   license "EPL-2.0"
 
   depends_on "openjdk"
@@ -67,4 +43,4 @@ class Kmetc < Formula
 end
 EOF
 
-echo "${kmetc_tag#v}"
+echo "$version"

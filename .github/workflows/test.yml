@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# This workflow runs downloaded binaries: no write access, no stored token.
+permissions:
+  contents: read
+
 jobs:
   test:
     strategy:
@@ -14,6 +18,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: Homebrew/actions/setup-homebrew@main
       # kmetj is Linux-only and uses the system's libraries.
       - name: Install system libraries for kmetj

@@ -1,8 +1,7 @@
 name: bump
 
-# Follow kmet-agent releases: regenerate the formula for the latest release,
-# prove it installs and passes its test, then commit it. The check runs on Linux;
-# a (scarcer) macOS runner is requested only when there is a new release.
+# Follow kmet-agent releases. Each formula is bumped on its own, so a broken
+# release of one does not hold back the others. See bump-formula.yml.
 on:
   schedule:
     - cron: "23 18 * * *"
@@ -16,77 +15,48 @@ permissions:
   contents: read
 
 concurrency:
-  group: bump
+  group: bump-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.gen.outputs.version }}
-      changed: ${{ steps.gen.outputs.changed }}
-      sha256: ${{ steps.gen.outputs.sha256 }}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Regenerate formula
-        id: gen
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-        run: |
-          version="$(scripts/bump.sh ${TAG:+"$TAG"})"
-          echo "version=$version" >>"$GITHUB_OUTPUT"
-          echo "sha256=$(shasum -a 256 Formula/kmet.rb | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
-          if git diff --quiet; then echo "changed=false" >>"$GITHUB_OUTPUT"; else echo "changed=true" >>"$GITHUB_OUTPUT"; fi
-
-  # Runs the downloaded binary, so it gets no write access and no stored token.
-  verify:
-    needs: check
-    if: needs.check.outputs.changed == 'true'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - name: Regenerate formula
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.check.outputs.version }}
-          SHA256: ${{ needs.check.outputs.sha256 }}
-        run: |
-          scripts/bump.sh "$VERSION"
-          echo "$SHA256  Formula/kmet.rb" | shasum -a 256 -c -
-      - name: Install and test
-        run: |
-          brew tap-new --no-git local/verify
-          cp Formula/kmet.rb "$(brew --repository local/verify)/Formula/"
-          brew install local/verify/kmet
-          brew test local/verify/kmet
-
-  # Has write access, so it never runs the binary. The checksum comes from the
-  # check job, not from verify, so the binary cannot influence it.
-  commit:
-    needs: [check, verify]
-    runs-on: ubuntu-latest
+  bump:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - formula: kmet
+            script: bump.sh
+            runner: macos-latest
+          - formula: kmetc
+            script: bump-kmetc.sh
+            runner: macos-latest
+          - formula: kmetj
+            script: bump-kmetj.sh
+            runner: ubuntu-latest
+    # The most that bump-formula.yml may use; only its commit job asks for it.
     permissions:
       contents: write
+    uses: ./.github/workflows/bump-formula.yml
+    with:
+      formula: ${{ matrix.formula }}
+      script: ${{ matrix.script }}
+      runner: ${{ matrix.runner }}
+      tag: ${{ inputs.tag }}
+
+  # A push made with GITHUB_TOKEN does not trigger other workflows.
+  test:
+    needs: bump
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
       actions: write # start the test workflow
-    env:
-      GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.check.outputs.version }}
-      SHA256: ${{ needs.check.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Regenerate formula
+      - name: Test on all platforms if anything was committed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          scripts/bump.sh "$VERSION"
-          echo "$SHA256  Formula/kmet.rb" | shasum -a 256 -c -
-      - name: Commit
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "kmet $VERSION"
-          git push
-      # A push made with GITHUB_TOKEN does not trigger other workflows.
-      - name: Test on all platforms
-        run: gh workflow run test.yml --ref "$GITHUB_REF_NAME"
+          head="$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)"
+          if [ "$head" = "$GITHUB_SHA" ]; then echo "Nothing was committed."; exit 0; fi
+          gh workflow run test.yml --ref "$GITHUB_REF_NAME"

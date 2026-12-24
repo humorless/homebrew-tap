@@ -6,8 +6,6 @@
 # Some releases lack the kmetj zip; the newest earlier release that has one is
 # used then. Reads the asset digests from the GitHub API (needs gh, jq), so
 # nothing is downloaded. Prints the version written.
-#
-# The bump workflow does not run this script: test the result before you commit.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

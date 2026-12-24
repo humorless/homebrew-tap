@@ -1,0 +1,116 @@
+name: bump-formula
+
+# Bump one formula: regenerate it for the latest release, prove that it installs
+# and passes its test, then commit it. The check runs on Linux; the runner given
+# by the caller (macOS is scarcer) is requested only when there is a new version.
+on:
+  workflow_call:
+    inputs:
+      formula:
+        type: string
+        required: true
+      script:
+        description: "Script in scripts/ that regenerates the formula"
+        type: string
+        required: true
+      runner:
+        description: "Runner that installs and tests the formula"
+        type: string
+        required: true
+      tag:
+        description: "Release tag (default: latest)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  FORMULA: ${{ inputs.formula }}
+  SCRIPT: ${{ inputs.script }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.gen.outputs.version }}
+      changed: ${{ steps.gen.outputs.changed }}
+      sha256: ${{ steps.gen.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Regenerate formula
+        id: gen
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version="$("scripts/$SCRIPT" ${TAG:+"$TAG"})"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "sha256=$(shasum -a 256 "Formula/$FORMULA.rb" | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
+          if git diff --quiet -- "Formula/$FORMULA.rb"; then changed=false; else changed=true; fi
+          echo "changed=$changed" >>"$GITHUB_OUTPUT"
+          echo "$FORMULA $version, changed: $changed"
+
+  # Runs the downloaded program, so it gets no write access and no stored token.
+  verify:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Regenerate formula
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SHA256: ${{ needs.check.outputs.sha256 }}
+        run: |
+          "scripts/$SCRIPT" "$VERSION"
+          echo "$SHA256  Formula/$FORMULA.rb" | shasum -a 256 -c -
+      - uses: Homebrew/actions/setup-homebrew@main
+        if: runner.os == 'Linux'
+      - name: Install system libraries for kmetj
+        if: inputs.formula == 'kmetj'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libncurses6 libssl3t64
+      - name: Install and test
+        env:
+          GH_TOKEN: "" # not needed here; keep it away from the program
+        run: |
+          brew tap-new --no-git local/verify
+          cp "Formula/$FORMULA.rb" "$(brew --repository local/verify)/Formula/"
+          brew install "local/verify/$FORMULA"
+          brew test "local/verify/$FORMULA"
+
+  # Has write access, so it never runs the program. The checksum comes from the
+  # check job, not from verify, so the program cannot influence it.
+  commit:
+    needs: [check, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      SHA256: ${{ needs.check.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }} # the other formulae may have been committed
+      - name: Regenerate formula
+        run: |
+          "scripts/$SCRIPT" "$VERSION"
+          echo "$SHA256  Formula/$FORMULA.rb" | shasum -a 256 -c -
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "$FORMULA $VERSION" -- "Formula/$FORMULA.rb"
+          # Another formula's commit job may push at the same time.
+          for _ in 1 2 3; do
+            if git push; then exit 0; fi
+            git pull --rebase
+          done
+          git push

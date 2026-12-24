@@ -5,40 +5,55 @@ Clojure, with a terminal user interface.
 
 ## Install
 
+| Formula | Runs on | Platforms |
+| --- | --- | --- |
+| `kmet` (recommended) | babashka, self-contained | macOS and Linux, arm64 and x86_64 |
+| `kmetc` | JVM, uses Homebrew's `openjdk` | macOS arm64; Linux |
+| `kmetj` | native Jolt build | Linux x86_64, glibc 2.38 or newer |
+
+If you are not sure, install `kmet`. The three can be installed side by side
+and share their settings and sessions in `~/.kmet/`.
+
+Homebrew 7 and newer require you to trust a formula from a third-party tap
+before you install it.
+
+### kmet
+
 ```sh
 brew tap humorless/tap
-brew trust --formula humorless/tap/kmet   # Homebrew 7+ requires trusting third-party taps
+brew trust --formula humorless/tap/kmet
 brew install humorless/tap/kmet
 ```
 
-To run kmet on the JVM instead, install `kmetc`. It can be installed next to
-`kmet`, and it brings in Homebrew's `openjdk`. On macOS it needs Apple Silicon,
-because `openjdk` does:
+### kmetc
 
 ```sh
+brew tap humorless/tap
 brew trust --formula humorless/tap/kmetc
 brew install humorless/tap/kmetc
 ```
 
-Set `KMET_JAVA_OPTS` to pass options to `java`. Some kmet releases have no JVM
-zip, so `kmetc` can be a version behind `kmet`.
+Set `KMET_JAVA_OPTS` to pass options to `java`.
 
-On Linux x86_64 you can also install `kmetj`, the native Jolt build. It uses the
-system's libraries, not Homebrew's: glibc 2.38 or newer (Ubuntu 24.04 or newer),
-ncurses 6 and OpenSSL 3.
+### kmetj
+
+`kmetj` uses the system's libraries, not Homebrew's. It needs glibc 2.38 or
+newer (Ubuntu 24.04 or newer), ncurses 6 and OpenSSL 3.
 
 ```sh
 sudo apt install libncurses6 libssl3t64   # Ubuntu
+brew tap humorless/tap
 brew trust --formula humorless/tap/kmetj
 brew install humorless/tap/kmetj
 ```
 
-Like `kmetc`, it can be a version behind `kmet`.
+### Upgrade and uninstall
 
-Upgrade with `brew upgrade kmet`. The `kmet` formula installs the self-contained
-babashka build (`kmet`) from the kmet-agent GitHub release, for macOS and
-Linux on arm64 and x86_64. Your settings and sessions live in `~/.kmet/`;
-`brew uninstall kmet` leaves them in place.
+Use `brew upgrade` and `brew uninstall` with the formula's name. Uninstalling
+leaves `~/.kmet/` in place.
+
+Some kmet releases have no `kmetc` or `kmetj` zip, so those two can be a
+version behind `kmet`.
 
 ## Maintenance
 
@@ -54,10 +69,11 @@ run the scripts by hand and commit the result; the `test` workflow then tests it
 The `bump` workflow runs once a day (or on demand, with an optional
 tag): it checks for a new release on Linux and, only if there is one,
 installs and tests the regenerated formula on macOS, commits it, and starts
-the `test` workflow. The `test` workflow installs and tests
-`kmet` on macOS arm64, macOS x86_64 and Linux, `kmetc` on macOS arm64 and Linux,
-and `kmetj` on Linux. It also
-runs on every push. If either workflow fails only because no runner was
+the `test` workflow.
+
+The `test` workflow also runs on every push. It installs and tests `kmet` on
+macOS arm64, macOS x86_64 and Linux, `kmetc` on macOS arm64 and Linux, and
+`kmetj` on Linux. If either workflow fails only because no runner was
 available, the `retry` workflow reruns the failed jobs once.
 
 ## License
